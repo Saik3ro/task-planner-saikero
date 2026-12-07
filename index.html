@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskQuest — Planner & Notes</title>
+<style>
+  :root {
+    --bg: #f6f5fb;
+    --card: #ffffff;
+    --ink: #2b2a35;
+    --muted: #8a8899;
+    --accent: #7c5cff;
+    --accent-soft: #ece7ff;
+    --green: #2fbf71;
+    --red: #ff5c72;
+    --amber: #ffb020;
+    --shadow: 0 2px 10px rgba(40, 35, 80, .08);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  header {
+    background: linear-gradient(120deg, #7c5cff, #5a8dff);
+    color: #fff;
+    padding: 18px 24px 0;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .logo { font-size: 22px; font-weight: 700; letter-spacing: .3px; }
+  .logo span { opacity: .75; font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .stats { display: flex; gap: 10px; align-items: center; }
+  .stat-pill {
+    background: rgba(255,255,255,.18);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .xp-wrap { max-width: 1100px; margin: 14px auto 0; padding-bottom: 14px; }
+  .xp-bar {
+    height: 10px;
+    background: rgba(255,255,255,.25);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .xp-fill {
+    height: 100%;
+    background: #ffd76a;
+    border-radius: 999px;
+    transition: width .4s ease;
+  }
+  .xp-label { font-size: 12px; margin-top: 5px; opacity: .85; }
+
+  nav {
+    max-width: 1100px;
+    margin: 16px auto 0;
+    padding: 0 24px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  nav button {
+    border: none;
+    background: transparent;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  nav button.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: var(--shadow);
+  }
+  nav button:not(.active):hover { background: var(--accent-soft); color: var(--accent); }
+
+  main { max-width: 1100px; margin: 20px auto 60px; padding: 0 24px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .add-row { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .add-row input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+    padding: 11px 14px;
+    border: 1.5px solid #ddd9ee;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    background: var(--card);
+  }
+  .add-row input[type="text"]:focus { border-color: var(--accent); }
+  select, .btn {
+    padding: 10px 14px;
+    border: 1.5px solid #ddd9ee;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--card);
+    color: var(--ink);
+    cursor: pointer;
+    outline: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+
+  .item-list { display: flex; flex-direction: column; gap: 10px; }
+  .item {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: pop .18s ease;
+  }
+  @keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .item .grow { flex: 1; }
+  .item .title { font-size: 15px; font-weight: 500; }
+  .item.done .title { text-decoration: line-through; color: var(--muted); }
+  .tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+  }
+  .tag.easy   { background: #e0f7ea; color: #1d9d5c; }
+  .tag.medium { background: #fff2d6; color: #b57b00; }
+  .tag.hard   { background: #ffe1e5; color: #d63a52; }
+  .icon-btn {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 5px 7px;
+    border-radius: 8px;
+    color: var(--muted);
+    transition: all .12s;
+  }
+  .icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
+  .icon-btn.danger:hover { background: #ffe1e5; color: var(--red); }
+  .checkbox {
+    width: 22px; height: 22px;
+    border: 2px solid #cfc9e8;
+    border-radius: 7px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: transparent;
+    flex-shrink: 0;
+    transition: all .15s;
+    background: #fff;
+  }
+  .checkbox.checked { background: var(--green); border-color: var(--green); color: #fff; }
+  .habit-count {
+    font-weight: 700;
+    font-size: 15px;
+    min-width: 24px;
+    text-align: center;
+    color: var(--accent);
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 0;
+    font-size: 14px;
+  }
+
+  /* Notes (Keep style) */
+  .notes-grid { column-count: 4; column-gap: 14px; }
+  @media (max-width: 950px) { .notes-grid { column-count: 3; } }
+  @media (max-width: 700px) { .notes-grid { column-count: 2; } }
+  @media (max-width: 480px) { .notes-grid { column-count: 1; } }
+  .note {
+    break-inside: avoid;
+    margin-bottom: 14px;
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform .15s;
+  }
+  .note:hover { transform: translateY(-2px); }
+  .note input.note-title {
+    border: none; background: transparent; outline: none;
+    font-size: 15px; font-weight: 700; width: 100%;
+    color: var(--ink);
+  }
+  .note textarea {
+    border: none; background: transparent; outline: none;
+    font-family: inherit; font-size: 14px;
+    resize: none; width: 100%; min-height: 60px;
+    color: #44425a;
+    line-height: 1.45;
+  }
+  .note .check-item { display: flex; align-items: center; gap: 8px; }
+  .note .check-item input[type="text"] {
+    border: none; background: transparent; outline: none;
+    font-size: 14px; flex: 1; color: #44425a;
+  }
+  .note .check-item.done input[type="text"] { text-decoration: line-through; color: var(--muted); }
+  .note .mini-check {
+    width: 17px; height: 17px;
+    border: 2px solid rgba(0,0,0,.22);
+    border-radius: 5px; cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: transparent; background: rgba(255,255,255,.6);
+  }
+  .note .mini-check.checked { background: var(--green); border-color: var(--green); color: #fff; }
+  .note-foot {
+    display: flex; align-items: center; gap: 4px; margin-top: 4px;
+  }
+  .swatch {
+    width: 18px; height: 18px; border-radius: 50%;
+    cursor: pointer; border: 2px solid rgba(0,0,0,.12);
+  }
+  .swatch.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .spacer { flex: 1; }
+  .pinned { outline: 2px solid var(--amber); }
+
+  .toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--ink); color: #fff;
+    padding: 11px 22px; border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25);
+    transition: transform .3s ease;
+    z-index: 50;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast .lvl { color: #ffd76a; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="logo">✅ TaskQuest <span>planner · habits · notes</span></div>
+    <div class="stats">
+      <div class="stat-pill">⭐ Lv <span id="level">1</span></div>
+      <div class="stat-pill">🔥 <span id="streak">0</span> day streak</div>
+    </div>
+  </div>
+  <div class="xp-wrap">
+    <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+    <div class="xp-label" id="xpLabel"></div>
+  </div>
+</header>
+
+<nav>
+  <button data-view="habits" class="active">🔁 Habits</button>
+  <button data-view="dailies">📅 Dailies</button>
+  <button data-view="todos">📝 To-Dos</button>
+  <button data-view="notes">🗒️ Notes</button>
+</nav>
+
+<main>
+  <!-- HABITS -->
+  <section class="view active" id="view-habits">
+    <div class="add-row">
+      <input type="text" id="habitInput" placeholder="New habit, e.g. Drink water, Read 10 pages…">
+      <select id="habitDiff">
+        <option value="easy">Easy · +10 XP</option>
+        <option value="medium" selected>Medium · +20 XP</option>
+        <option value="hard">Hard · +30 XP</option>
+      </select>
+      <button class="btn btn-primary" onclick="addHabit()">Add habit</button>
+    </div>
+    <div class="item-list" id="habitList"></div>
+  </section>
+
+  <!-- DAILIES -->
+  <section class="view" id="view-dailies">
+    <div class="add-row">
+      <input type="text" id="dailyInput" placeholder="New daily, e.g. Exercise 20 min…">
+      <select id="dailyDiff">
+        <option value="easy">Easy · +10 XP</option>
+        <option value="medium" selected>Medium · +20 XP</option>
+        <option value="hard">Hard · +30 XP</option>
+      </select>
+      <button class="btn btn-primary" onclick="addDaily()">Add daily</button>
+    </div>
+    <div class="item-list" id="dailyList"></div>
+  </section>
+
+  <!-- TODOS -->
+  <section class="view" id="view-todos">
+    <div class="add-row">
+      <input type="text" id="todoInput" placeholder="New task, e.g. Finish report…">
+      <select id="todoDiff">
+        <option value="easy">Easy · +10 XP</option>
+        <option value="medium" selected>Medium · +20 XP</option>
+        <option value="hard">Hard · +30 XP</option>
+      </select>
+      <button class="btn btn-primary" onclick="addTodo()">Add task</button>
+    </div>
+    <div class="item-list" id="todoList"></div>
+  </section>
+
+  <!-- NOTES -->
+  <section class="view" id="view-notes">
+    <div class="add-row">
+      <button class="btn btn-primary" onclick="addNote(false)">＋ New note</button>
+      <button class="btn" onclick="addNote(true)">☑ New checklist</button>
+    </div>
+    <div class="notes-grid" id="notesGrid"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const XP_PER = { easy: 10, medium: 20, hard: 30 };
+const NOTE_COLORS = ["#fff7b8", "#ffd9c9", "#d3f2d3", "#d6e6ff", "#f0d9ff", "#ffffff"];
+const DIFF_CLASS = { easy: "easy", medium: "medium", hard: "hard" };
+
+const DEFAULT_STATE = {
+  xp: 0, level: 1, streak: 0, lastActiveDay: null, lastDailyReset: null,
+  habits: [], dailies: [], todos: [], notes: []
+};
+let state = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem("taskquest-state");
+    if (raw) return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+  } catch (e) {}
+  return structuredClone(DEFAULT_STATE);
+}
+function save() { localStorage.setItem("taskquest-state", JSON.stringify(state)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function today() { return new Date().toISOString().slice(0, 10); }
+
+/* ---------- XP / level / streak ---------- */
+function xpForLevel(l) { return l * 100; }
+function gainXp(amount) {
+  state.xp += amount;
+  while (state.xp >= xpForLevel(state.level)) {
+    state.xp -= xpForLevel(state.level);
+    state.level++;
+    toast(`🎉 Level up! You reached <span class="lvl">Level ${state.level}</span>`);
+  }
+  const t = today();
+  if (state.lastActiveDay !== t) {
+    const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    state.streak = state.lastActiveDay === y ? state.streak + 1 : 1;
+    state.lastActiveDay = t;
+  }
+  save();
+  renderHeader();
+}
+function renderHeader() {
+  document.getElementById("level").textContent = state.level;
+  document.getElementById("streak").textContent = state.streak;
+  const need = xpForLevel(state.level);
+  document.getElementById("xpFill").style.width = (state.xp / need * 100) + "%";
+  document.getElementById("xpLabel").textContent = `${state.xp} / ${need} XP to Level ${state.level + 1}`;
+}
+
+/* ---------- daily reset ---------- */
+function maybeResetDailies() {
+  const t = today();
+  if (state.lastDailyReset !== t) {
+    state.dailies.forEach(d => d.done = false);
+    state.lastDailyReset = t;
+    save();
+  }
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(html) {
+  const el = document.getElementById("toast");
+  el.innerHTML = html;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("view-" + btn.dataset.view).classList.add("active");
+  });
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && document.activeElement.tagName === "INPUT") {
+    const id = document.activeElement.id;
+    if (id === "habitInput") addHabit();
+    if (id === "dailyInput") addDaily();
+    if (id === "todoInput") addTodo();
+  }
+});
+
+/* ---------- Habits ---------- */
+function addHabit() {
+  const el = document.getElementById("habitInput");
+  const name = el.value.trim();
+  if (!name) return;
+  state.habits.push({ id: uid(), name, diff: document.getElementById("habitDiff").value, count: 0 });
+  el.value = "";
+  save(); renderHabits();
+}
+function renderHabits() {
+  const list = document.getElementById("habitList");
+  if (!state.habits.length) { list.innerHTML = `<div class="empty">No habits yet — add one above 👆</div>`; return; }
+  list.innerHTML = state.habits.map(h => `
+    <div class="item">
+      <span class="tag ${DIFF_CLASS[h.diff]}">${h.diff}</span>
+      <div class="grow"><div class="title">${esc(h.name)}</div></div>
+      <button class="icon-btn" title="Did it (gain XP)" onclick="bumpHabit('${h.id}', 1)">＋</button>
+      <span class="habit-count">${h.count}</span>
+      <button class="icon-btn" title="Undo" onclick="bumpHabit('${h.id}', -1)">−</button>
+      <button class="icon-btn danger" onclick="delItem('habits','${h.id}')">🗑</button>
+    </div>`).join("");
+}
+function bumpHabit(id, delta) {
+  const h = state.habits.find(x => x.id === id);
+  if (!h) return;
+  if (delta > 0) { h.count++; gainXp(XP_PER[h.diff]); }
+  else if (h.count > 0) h.count--;
+  save(); renderHabits();
+}
+
+/* ---------- Dailies ---------- */
+function addDaily() {
+  const el = document.getElementById("dailyInput");
+  const name = el.value.trim();
+  if (!name) return;
+  state.dailies.push({ id: uid(), name, diff: document.getElementById("dailyDiff").value, done: false });
+  el.value = "";
+  save(); renderDailies();
+}
+function renderDailies() {
+  const list = document.getElementById("dailyList");
+  if (!state.dailies.length) { list.innerHTML = `<div class="empty">No dailies yet — add one above 👆</div>`; return; }
+  list.innerHTML = state.dailies.map(d => `
+    <div class="item ${d.done ? "done" : ""}">
+      <div class="checkbox ${d.done ? "checked" : ""}" onclick="toggleDaily('${d.id}')">✓</div>
+      <div class="grow"><div class="title">${esc(d.name)}</div></div>
+      <span class="tag ${DIFF_CLASS[d.diff]}">${d.diff}</span>
+      <button class="icon-btn danger" onclick="delItem('dailies','${d.id}')">🗑</button>
+    </div>`).join("");
+}
+function toggleDaily(id) {
+  const d = state.dailies.find(x => x.id === id);
+  if (!d) return;
+  d.done = !d.done;
+  if (d.done) gainXp(XP_PER[d.diff]);
+  save(); renderDailies();
+}
+
+/* ---------- To-Dos ---------- */
+function addTodo() {
+  const el = document.getElementById("todoInput");
+  const name = el.value.trim();
+  if (!name) return;
+  state.todos.push({ id: uid(), name, diff: document.getElementById("todoDiff").value, done: false });
+  el.value = "";
+  save(); renderTodos();
+}
+function renderTodos() {
+  const list = document.getElementById("todoList");
+  const sorted = [...state.todos].sort((a, b) => a.done - b.done);
+  if (!sorted.length) { list.innerHTML = `<div class="empty">Nothing to do — enjoy! 🌴</div>`; return; }
+  list.innerHTML = sorted.map(t => `
+    <div class="item ${t.done ? "done" : ""}">
+      <div class="checkbox ${t.done ? "checked" : ""}" onclick="toggleTodo('${t.id}')">✓</div>
+      <div class="grow"><div class="title">${esc(t.name)}</div></div>
+      <span class="tag ${DIFF_CLASS[t.diff]}">${t.diff}</span>
+      <button class="icon-btn danger" onclick="delItem('todos','${t.id}')">🗑</button>
+    </div>`).join("");
+}
+function toggleTodo(id) {
+  const t = state.todos.find(x => x.id === id);
+  if (!t) return;
+  t.done = !t.done;
+  if (t.done) gainXp(XP_PER[t.diff]);
+  save(); renderTodos();
+}
+
+function delItem(coll, id) {
+  state[coll] = state[coll].filter(x => x.id !== id);
+  save();
+  if (coll === "habits") renderHabits();
+  if (coll === "dailies") renderDailies();
+  if (coll === "todos") renderTodos();
+}
+
+/* ---------- Notes ---------- */
+function addNote(checklist) {
+  state.notes.unshift({
+    id: uid(), title: "", text: "", checklist: !!checklist,
+    items: checklist ? [{ id: uid(), text: "", done: false }] : [],
+    color: NOTE_COLORS[0], pinned: false
+  });
+  save(); renderNotes();
+  const first = document.querySelector(`[data-note="${state.notes[0].id}"] input.note-title`);
+  if (first) first.focus();
+}
+function renderNotes() {
+  const grid = document.getElementById("notesGrid");
+  if (!state.notes.length) { grid.innerHTML = `<div class="empty">No notes yet — create one above 👆</div>`; return; }
+  const sorted = [...state.notes].sort((a, b) => (b.pinned - a.pinned));
+  grid.innerHTML = sorted.map(n => `
+    <div class="note ${n.pinned ? "pinned" : ""}" data-note="${n.id}" style="background:${n.color}">
+      <input class="note-title" placeholder="Title" value="${escAttr(n.title)}"
+             oninput="updateNote('${n.id}','title',this.value)">
+      ${n.checklist ? `
+        <div class="note-items">
+          ${n.items.map(it => `
+            <div class="check-item ${it.done ? "done" : ""}">
+              <div class="mini-check ${it.done ? "checked" : ""}" onclick="toggleNoteItem('${n.id}','${it.id}')">✓</div>
+              <input type="text" placeholder="List item" value="${escAttr(it.text)}"
+                     oninput="updateNoteItem('${n.id}','${it.id}',this.value)">
+              <button class="icon-btn danger" onclick="delNoteItem('${n.id}','${it.id}')">✕</button>
+            </div>`).join("")}
+          <button class="icon-btn" onclick="addNoteItem('${n.id}')">＋ item</button>
+        </div>` : `
+        <textarea placeholder="Write something…" oninput="updateNote('${n.id}','text',this.value)">${esc(n.text)}</textarea>`}
+      <div class="note-foot">
+        ${NOTE_COLORS.map(c => `<div class="swatch ${n.color === c ? "current" : ""}" style="background:${c}" onclick="setNoteColor('${n.id}','${c}')"></div>`).join("")}
+        <div class="spacer"></div>
+        <button class="icon-btn" title="Pin" onclick="togglePin('${n.id}')">${n.pinned ? "📌" : "📍"}</button>
+        <button class="icon-btn ${n.checklist ? "" : ""}" title="Toggle checklist" onclick="toggleChecklistMode('${n.id}')">${n.checklist ? "📄" : "☑"}</button>
+        <button class="icon-btn danger" title="Delete" onclick="delNote('${n.id}')">🗑</button>
+      </div>
+    </div>`).join("");
+}
+function findNote(id) { return state.notes.find(n => n.id === id); }
+function updateNote(id, field, value) { const n = findNote(id); if (n) { n[field] = value; save(); } }
+function setNoteColor(id, color) { const n = findNote(id); if (n) { n.color = color; save(); renderNotes(); } }
+function togglePin(id) { const n = findNote(id); if (n) { n.pinned = !n.pinned; save(); renderNotes(); } }
+function toggleChecklistMode(id) {
+  const n = findNote(id); if (!n) return;
+  if (!n.checklist && !n.items.length) n.items = [{ id: uid(), text: "", done: false }];
+  n.checklist = !n.checklist;
+  save(); renderNotes();
+}
+function addNoteItem(id) {
+  const n = findNote(id); if (!n) return;
+  n.items.push({ id: uid(), text: "", done: false });
+  save(); renderNotes();
+}
+function updateNoteItem(noteId, itemId, value) {
+  const n = findNote(noteId); if (!n) return;
+  const it = n.items.find(i => i.id === itemId);
+  if (it) { it.text = value; save(); }
+}
+function toggleNoteItem(noteId, itemId) {
+  const n = findNote(noteId); if (!n) return;
+  const it = n.items.find(i => i.id === itemId);
+  if (it) { it.done = !it.done; save(); renderNotes(); }
+}
+function delNoteItem(noteId, itemId) {
+  const n = findNote(noteId); if (!n) return;
+  n.items = n.items.filter(i => i.id !== itemId);
+  save(); renderNotes();
+}
+function delNote(id) {
+  state.notes = state.notes.filter(n => n.id !== id);
+  save(); renderNotes();
+}
+
+/* ---------- helpers ---------- */
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function escAttr(s) { return esc(s); }
+
+/* ---------- init ---------- */
+maybeResetDailies();
+renderHeader();
+renderHabits();
+renderDailies();
+renderTodos();
+renderNotes();
+</script>
+</body>
+</html>
